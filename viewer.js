@@ -23,6 +23,7 @@
   const svgEl = (tag, attrs = {}) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
   const sci = (x, d = 2) => { if (x == null || isNaN(x)) return "–"; if (x === 0) return "0"; const s = Number(x).toExponential(d); const [m, e] = s.split("e"); return `${m}e${parseInt(e, 10)}`; };
   const yr = (x) => x == null ? "–" : Math.round(x).toLocaleString();
+  const priceEstimate = (amount) => amount == null ? "dollar estimate unavailable" : `list-price estimate $${amount.toFixed(2)}`;
   const num = (x) => x == null ? "–" : Number(x).toLocaleString(undefined, { maximumFractionDigits: 1 });
   const ago = (iso) => { if (!iso) return ""; const s = (Date.now() - Date.parse(iso)) / 1000; if (s < 90) return "just now"; if (s < 5400) return `${Math.round(s / 60)} min ago`; if (s < 172800) return `${(s / 3600).toFixed(1)} h ago`; return `${Math.round(s / 86400)} d ago`; };
   const untilText = (iso) => { const s = (Date.parse(iso) - Date.now()) / 1000; if (s <= 0) return "due now"; if (s < 3600) return `in ${Math.round(s / 60)} min`; return `in ${(s / 3600).toFixed(1)} h`; };
@@ -424,7 +425,7 @@
     if (gm.compressed_update) pane.appendChild(el("details", {}, [el("summary", { text: "Compressed chronicle (rewritten this turn)" }), quote(gm.compressed_update)]));
     const tc = Object.entries(gm.tool_calls || {}).sort((a, b) => b[1] - a[1]);
     if (tc.length) { const tb = el("table", { class: "t" }, [el("tr", {}, [el("th", { text: "tool" }), el("th", { text: "calls" })])]); for (const [k, n] of tc) tb.appendChild(el("tr", {}, [el("td", { text: k }), el("td", { class: "num", text: String(n) })])); pane.appendChild(el("details", {}, [el("summary", { text: "Tool calls" }), tb])); }
-    if (gm.usage) pane.appendChild(el("p", { class: "muted small", text: `${gm.usage.calls} model calls · ${num(gm.usage.output_tokens)} output tokens · ${num(gm.usage.cache_read_input_tokens)} cached input · list-price estimate $${gm.usage.cost_estimate_usd.toFixed(2)}${gm.usage.flops_estimate ? ` · compute ≈ ${flop(gm.usage.flops_estimate)} FLOP (assumed model sizes, see Run tab)` : ""}` }));
+    if (gm.usage) pane.appendChild(el("p", { class: "muted small", text: `${gm.usage.calls} model calls · ${num(gm.usage.output_tokens)} output tokens · ${num(gm.usage.cache_read_input_tokens)} cached input · ${priceEstimate(gm.usage.cost_estimate_usd)}${gm.usage.flops_estimate ? ` · compute ≈ ${flop(gm.usage.flops_estimate)} FLOP (assumed model sizes, see Run tab)` : ""}` }));
   }
 
   function renderEventsTab() {
@@ -440,10 +441,13 @@
   function renderRunTab() {
     const pane = $("#tab-run"); pane.replaceChildren();
     const r = state.run, s = r.status;
+    const goalIds = [...new Set(r.agents.map((a) => a.goal_id).filter(Boolean))];
+    const goalStat = goalIds.length > 1 ? stat("goals in play", String(goalIds.length)) : stat("goal", goalIds[0] || r.goal_id);
     pane.appendChild(el("h2", { text: r.label }));
-    pane.appendChild(el("div", { class: "stats" }, [stat("backend", r.backend), stat("GM model", r.models.gm), stat("agent model", r.models.agent), stat("goal", r.goal_id), stat("turns done", `${r.turns.length} / ${r.n_turns_configured}`), stat("last year", yr(s.last_year)), stat("events in ledger", String(s.events)), stat("model calls", String(s.usage.calls)), stat("compute, estimated", s.usage.flops_estimate ? `${flop(s.usage.flops_estimate)} FLOP` : "–")]));
+    pane.appendChild(el("div", { class: "stats" }, [stat("backend", r.backend), stat("GM model", r.models.gm), stat("agent model", r.models.agent), goalStat, stat("turns done", `${r.turns.length} / ${r.n_turns_configured}`), stat("last year", yr(s.last_year)), stat("events in ledger", String(s.events)), stat("model calls", String(s.usage.calls)), stat("compute, estimated", s.usage.flops_estimate ? `${flop(s.usage.flops_estimate)} FLOP` : "–")]));
     const st = runStateOf(r);
     if (st === "archived") pane.appendChild(el("p", { class: "small bad", text: `archived${s.archived && s.archived.since ? " " + s.archived.since : ""}: ${(s.archived && s.archived.reason) || "no further turns"}` }));
+    else if (r.schedule_note) pane.appendChild(el("p", { class: "small muted", text: r.schedule_note }));
     else if (r.turn_interval_s) pane.appendChild(el("p", { class: "small muted", text: `paced at one turn per ${(r.turn_interval_s / 3600).toFixed(1)} h${s.next_due_at ? `; next due ${new Date(s.next_due_at).toLocaleString()}` : ""}` }));
     if (s.paused) pane.appendChild(el("p", { class: "small bad", text: `paused: ${s.paused}` }));
     if (s.halted) pane.appendChild(el("p", { class: "small bad", text: `halted: ${s.halted}` }));
@@ -459,11 +463,11 @@
     const tt = el("table", { class: "t" }, [el("tr", {}, ["turn", "years", "wall clock", "finished"].map((h) => el("th", { text: h })))]);
     for (const t of r.turns) tt.appendChild(el("tr", { style: "cursor:pointer", onclick: () => setTurn(t.turn) }, [el("td", { class: "num", text: String(t.turn) }), el("td", { class: "num", text: `${yr(t.year_start)}–${yr(t.year_end)}` }), el("td", { class: "num", text: t.wall_s ? `${Math.round(t.wall_s / 60)} min` : "–" }), el("td", { class: "small muted", text: t.finished_at ? new Date(t.finished_at).toLocaleString() : "–" })]));
     pane.appendChild(tt);
-    if (s.usage.calls) pane.appendChild(el("p", { class: "muted small", text: `usage so far: ${num(s.usage.input_tokens)} input tokens, ${num(s.usage.output_tokens)} output tokens, list-price estimate $${s.usage.cost_estimate_usd}` }));
+    if (s.usage.calls) pane.appendChild(el("p", { class: "muted small", text: `usage so far: ${num(s.usage.input_tokens)} input tokens, ${num(s.usage.output_tokens)} output tokens, ${priceEstimate(s.usage.cost_estimate_usd)}` }));
     if (s.usage.compute_assumptions) {
       const ca = s.usage.compute_assumptions;
       const sizes = Object.entries(ca.active_params || {}).map(([k, v]) => `${k} ${flop(v)}`).join(", ");
-      pane.appendChild(el("p", { class: "muted small", text: `Compute estimate: ${ca.flops_per_param_token} × assumed active parameters × tokens processed (uncached input + cache creation + output; cache reads excluded, so a lower bound). Assumed parameters per token: ${sizes}; fallback ${flop(ca.fallback_params)}. Anthropic publishes no parameter counts; these are placeholders set in the run's config.` }));
+      pane.appendChild(el("p", { class: "muted small", text: `Estimated compute is ${ca.flops_per_param_token} × assumed active parameters × processed tokens. Processed tokens include uncached input, cache creation and output. The model assumptions are ${sizes}. Unlisted models use ${flop(ca.fallback_params)} active parameters.` }));
     }
   }
 
