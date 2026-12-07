@@ -28,6 +28,7 @@
   const ago = (iso) => { if (!iso) return ""; const s = (Date.now() - Date.parse(iso)) / 1000; if (s < 90) return "just now"; if (s < 5400) return `${Math.round(s / 60)} min ago`; if (s < 172800) return `${(s / 3600).toFixed(1)} h ago`; return `${Math.round(s / 86400)} d ago`; };
   const untilText = (iso) => { const s = (Date.parse(iso) - Date.now()) / 1000; if (s <= 0) return "due now"; if (s < 3600) return `in ${Math.round(s / 60)} min`; return `in ${(s / 3600).toFixed(1)} h`; };
   const bust = (url) => `${url}${url.includes("?") ? "&" : "?"}t=${Date.now()}`;
+  const turnsRevision = (run) => run.turns_revision || run.generated_at;
   const getJSON = async (url) => { const r = await fetch(url, { cache: "no-store" }); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.json(); };
   const colorOf = (aid) => { const a = state.run.agents.find((x) => x.id === aid); const slot = a ? a.color_slot : 0; return { css: `var(--s${(slot % 8) + 1})`, textured: slot >= 8 }; };
   const agentName = (aid) => { const a = state.run.agents.find((x) => x.id === aid); return a ? `${a.name} (${aid})` : aid; };
@@ -65,7 +66,7 @@
   async function poll() {
     try {
       const fresh = await getJSON(bust(`data/runs/${state.runId}/index.json`));
-      if (fresh.generated_at === state.run.generated_at) { renderStatus(); return; }
+      if (turnsRevision(fresh) === turnsRevision(state.run)) { renderStatus(); return; }
       const wasLast = state.turn === state.run.turns.length - 1;
       state.run = fresh;
       state.cache.clear();
@@ -78,8 +79,9 @@
   async function setTurn(t) {
     if (!state.run.turns.length) { $("#status").textContent = "no completed turns yet"; return; }
     state.turn = t;
-    const key = `${state.runId}:${t}:${state.run.generated_at}`;
-    if (!state.cache.has(key)) state.cache.set(key, await getJSON(`data/runs/${state.runId}/turns/T${String(t).padStart(4, "0")}.json?v=${encodeURIComponent(state.run.generated_at)}`));
+    const revision = turnsRevision(state.run);
+    const key = `${state.runId}:${t}:${revision}`;
+    if (!state.cache.has(key)) state.cache.set(key, await getJSON(`data/runs/${state.runId}/turns/T${String(t).padStart(4, "0")}.json?v=${encodeURIComponent(revision)}`));
     state.td = state.cache.get(key);
     $("#turn-slider").value = t;
     $("#turn-num").textContent = `turn ${t}`;
