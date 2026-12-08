@@ -1,17 +1,17 @@
 {
- "generated_at": "2026-12-07T09:50:50+00:00",
+ "generated_at": "2026-12-08T16:01:28+00:00",
  "runs": [
   {
    "run_id": "run04",
    "label": "Run 4 \u2014 Ten factions",
    "backend": "codex",
    "n_agents": 10,
-   "turns_done": 10,
+   "turns_done": 11,
    "n_turns": 218,
-   "last_year": 1000.0,
-   "generated_at": "2026-12-07T09:50:50+00:00",
+   "last_year": 2000.0,
+   "generated_at": "2026-12-08T16:01:28+00:00",
    "finished": false,
-   "next_due_at": "2026-12-07T15:21:09+00:00",
+   "next_due_at": "2026-12-08T21:56:05+00:00",
    "paused": null,
    "halted": null,
    "state": "running",
