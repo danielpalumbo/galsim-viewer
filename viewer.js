@@ -34,10 +34,15 @@
   const agentName = (aid) => { const a = state.run.agents.find((x) => x.id === aid); return a ? `${a.name} (${aid})` : aid; };
 
   // ------------------------------------------------------------------ loading
+  function runOptionLabel(run) {
+    const status = runStateOf(run), turns = run.turns_done ?? run.turns.length;
+    return `${status === "running" ? "LIVE" : status.toUpperCase()} · ${run.label} · ${turns} turn${turns === 1 ? "" : "s"}${run.backend === "mock" ? " · scripted, no models" : ""}`;
+  }
+
   async function init() {
     state.site = await getJSON(bust("data/index.json"));
     const sel = $("#run-select");
-    sel.replaceChildren(...state.site.runs.map((r) => el("option", { value: r.run_id, text: `${runStateOf(r) === "running" ? "LIVE · " : runStateOf(r) === "archived" ? "ARCHIVED · " : runStateOf(r).toUpperCase() + " · "}${r.label} · ${r.turns_done} turn${r.turns_done === 1 ? "" : "s"}${r.backend === "mock" ? " · scripted, no models" : ""}` })));
+    sel.replaceChildren(...state.site.runs.map((r) => el("option", { value: r.run_id, text: runOptionLabel(r) })));
     const params = new URLSearchParams(location.hash.slice(1));
     const wanted = params.get("run");
     state.runId = state.site.runs.some((r) => r.run_id === wanted) ? wanted : (state.site.runs[0] || {}).run_id;
@@ -66,10 +71,12 @@
   async function poll() {
     try {
       const fresh = await getJSON(bust(`data/runs/${state.runId}/index.json`));
-      if (turnsRevision(fresh) === turnsRevision(state.run)) { renderStatus(); return; }
+      if (fresh.run_id !== state.runId || fresh.run_id !== state.run.run_id) return;
+      const sameTurns = turnsRevision(fresh) === turnsRevision(state.run);
+      if (sameTurns && runStateOf(fresh) === runStateOf(state.run) && fresh.flags_at === state.run.flags_at) { renderStatus(); return; }
       const wasLast = state.turn === state.run.turns.length - 1;
       state.run = fresh;
-      state.cache.clear();
+      if (!sameTurns) state.cache.clear();
       renderRunState();
       $("#turn-slider").max = Math.max(0, fresh.turns.length - 1);
       await setTurn(wasLast ? fresh.turns.length - 1 : state.turn);
@@ -137,6 +144,7 @@
   function renderRunState() {
     const box = $("#run-state"); box.replaceChildren();
     const r = state.run, s = r.status, st = runStateOf(r);
+    $("#run-select").selectedOptions[0].textContent = runOptionLabel(r);
     const done = r.turns.length, lastYear = s.last_year, when = r.generated_at ? new Date(r.generated_at).toLocaleString() : null;
     const lastLine = done ? `Last turn played: turn ${done - 1} (year ${yr(lastYear)})${when ? `, completed ${when}` : ""}.` : "No turns completed.";
     box.className = `runstate ${st === "running" ? "live" : st}`;
