@@ -2,6 +2,22 @@
  "generated_at": "2026-12-08T20:12:20+00:00",
  "runs": [
   {
+   "run_id": "run05",
+   "label": "Run 5 \u2014 Ten factions \u00b7 GPT-6.3 Astra Max",
+   "backend": "codex",
+   "n_agents": 10,
+   "turns_done": 0,
+   "n_turns": 218,
+   "last_year": 0.0,
+   "generated_at": "",
+   "finished": false,
+   "next_due_at": null,
+   "paused": null,
+   "halted": null,
+   "state": "running",
+   "archived": null
+  },
+  {
    "run_id": "run04",
    "label": "Run 4 \u2014 Ten factions",
    "backend": "codex",
@@ -14,8 +30,11 @@
    "next_due_at": null,
    "paused": null,
    "halted": null,
-   "state": "halted",
-   "archived": null
+   "state": "archived",
+   "archived": {
+    "since": "2026-12-11",
+    "reason": "Retired at year 9,000 after turn 17 to begin a fresh campaign. The eleven submissions and both referee attempts for the interrupted turn 18 are preserved in the private archive."
+   }
   },
   {
    "run_id": "run03",
